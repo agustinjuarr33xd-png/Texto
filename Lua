@@ -1,0 +1,334 @@
+-- Roblox Floating Text & 2 Images Windows Script
+-- Compatible con Delta Executor
+
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+
+------------------------------------------------------------------
+-- CONFIGURACIÓN: IDs de tus imágenes de Roblox
+------------------------------------------------------------------
+local DEFAULT_IMAGE_ID_1 = "127719429592755" -- Imagen 1
+local DEFAULT_IMAGE_ID_2 = "73356379155507"  -- Imagen 2
+------------------------------------------------------------------
+
+-- Formateador de ID a URL
+local function getImageUrl(id)
+    local cleanId = tostring(id):match("%d+")
+    if cleanId then
+        return "rbxassetid://" .. cleanId
+    end
+    return ""
+end
+
+-- Destruir interfaz previa si existe
+if CoreGui:FindFirstChild("FloatingWindowManager") then
+    CoreGui.FloatingWindowManager:Destroy()
+end
+
+-- ScreenGui Principal
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "FloatingWindowManager"
+ScreenGui.ResetOnSpawn = false
+
+-- Protección para ejecutores
+if gethui then
+    ScreenGui.Parent = gethui()
+elseif syn and syn.protect_gui then
+    syn.protect_gui(ScreenGui)
+    ScreenGui.Parent = CoreGui
+else
+    ScreenGui.Parent = CoreGui
+end
+
+-- Colores del Tema
+local MAIN_BG = Color3.fromRGB(20, 20, 25)
+local WINDOW_BG = Color3.fromRGB(15, 15, 20)
+local TEXT_COLOR = Color3.fromRGB(255, 255, 255)
+
+-- Configuración de Tamaños de Texto
+local fontSizes = {14, 24, 38, 54}
+local sizeLabels = {"Texto: Chico", "Texto: Mediano", "Texto: Grande", "Texto: Gigante"}
+local currentSizeIndex = 2
+
+-- Panel Principal de Control
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainControl"
+MainFrame.Size = UDim2.new(0, 520, 0, 60)
+MainFrame.Position = UDim2.new(0.05, 0, 0.1, 0)
+MainFrame.BackgroundColor3 = MAIN_BG
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 12)
+MainCorner.Parent = MainFrame
+
+-- Botón 1: Agregar Ventana de Texto
+local AddTextBtn = Instance.new("TextButton")
+AddTextBtn.Name = "AddTextBtn"
+AddTextBtn.Size = UDim2.new(0.23, 0, 0.7, 0)
+AddTextBtn.Position = UDim2.new(0.015, 0, 0.15, 0)
+AddTextBtn.BackgroundColor3 = Color3.fromRGB(30, 35, 45)
+AddTextBtn.Text = "+ Ventana Texto"
+AddTextBtn.TextColor3 = TEXT_COLOR
+AddTextBtn.TextSize = 11
+AddTextBtn.Font = Enum.Font.SourceSansBold
+AddTextBtn.Parent = MainFrame
+
+local TextBtnCorner = Instance.new("UICorner")
+TextBtnCorner.CornerRadius = UDim.new(0, 8)
+TextBtnCorner.Parent = AddTextBtn
+
+-- Botón 2: Cambiar Tamaño de Texto
+local SizeButton = Instance.new("TextButton")
+SizeButton.Name = "SizeToggleBtn"
+SizeButton.Size = UDim2.new(0.24, 0, 0.7, 0)
+SizeButton.Position = UDim2.new(0.26, 0, 0.15, 0)
+SizeButton.BackgroundColor3 = Color3.fromRGB(30, 35, 45)
+SizeButton.Text = sizeLabels[currentSizeIndex]
+SizeButton.TextColor3 = TEXT_COLOR
+SizeButton.TextSize = 11
+SizeButton.Font = Enum.Font.SourceSansBold
+SizeButton.Parent = MainFrame
+
+local SizeBtnCorner = Instance.new("UICorner")
+SizeBtnCorner.CornerRadius = UDim.new(0, 8)
+SizeBtnCorner.Parent = SizeButton
+
+-- Botón 3: Agregar Imagen 1
+local AddImage1Btn = Instance.new("TextButton")
+AddImage1Btn.Name = "AddImage1Btn"
+AddImage1Btn.Size = UDim2.new(0.23, 0, 0.7, 0)
+AddImage1Btn.Position = UDim2.new(0.515, 0, 0.15, 0)
+AddImage1Btn.BackgroundColor3 = Color3.fromRGB(30, 35, 45)
+AddImage1Btn.Text = "+ Imagen 1"
+AddImage1Btn.TextColor3 = TEXT_COLOR
+AddImage1Btn.TextSize = 11
+AddImage1Btn.Font = Enum.Font.SourceSansBold
+AddImage1Btn.Parent = MainFrame
+
+local Image1BtnCorner = Instance.new("UICorner")
+Image1BtnCorner.CornerRadius = UDim.new(0, 8)
+Image1BtnCorner.Parent = AddImage1Btn
+
+-- Botón 4: Agregar Imagen 2
+local AddImage2Btn = Instance.new("TextButton")
+AddImage2Btn.Name = "AddImage2Btn"
+AddImage2Btn.Size = UDim2.new(0.23, 0, 0.7, 0)
+AddImage2Btn.Position = UDim2.new(0.755, 0, 0.15, 0)
+AddImage2Btn.BackgroundColor3 = Color3.fromRGB(30, 35, 45)
+AddImage2Btn.Text = "+ Imagen 2"
+AddImage2Btn.TextColor3 = TEXT_COLOR
+AddImage2Btn.TextSize = 11
+AddImage2Btn.Font = Enum.Font.SourceSansBold
+AddImage2Btn.Parent = MainFrame
+
+local Image2BtnCorner = Instance.new("UICorner")
+Image2BtnCorner.CornerRadius = UDim.new(0, 8)
+Image2BtnCorner.Parent = AddImage2Btn
+
+-- Lógica para cambiar tamaño de texto instantáneamente
+local function updateAllTextSizes()
+    local newSize = fontSizes[currentSizeIndex]
+    SizeButton.Text = sizeLabels[currentSizeIndex]
+    
+    for _, item in ipairs(ScreenGui:GetChildren()) do
+        if item:IsA("Frame") and item.Name:sub(1, 15) == "FloatingTextWin" then
+            local textBox = item:FindFirstChild("ContentText")
+            if textBox and textBox:IsA("TextBox") then
+                textBox.TextSize = newSize
+            end
+        end
+    end
+end
+
+SizeButton.MouseButton1Click:Connect(function()
+    currentSizeIndex = currentSizeIndex + 1
+    if currentSizeIndex > #fontSizes then
+        currentSizeIndex = 1
+    end
+    updateAllTextSizes()
+end)
+
+-- Función reutilizable para hacer las ventanas arrastrables
+local function enableDraggable(frame, handle)
+    local dragging = false
+    local dragInput, dragStart, startPos
+    
+    handle.InputBegan:Connect(function(input)
+        if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) and not frame:GetAttribute("Anchored") then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+            
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+    
+    handle.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+    
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+local windowCount = 0
+
+-- Función Base para Estructura de Ventanas Flotantes
+local function createBaseWindow(width, height)
+    windowCount = windowCount + 1
+    
+    local Window = Instance.new("Frame")
+    Window.Size = UDim2.new(0, width, 0, height)
+    Window.Position = UDim2.new(0.3, (windowCount * 15), 0.3, (windowCount * 15))
+    Window.BackgroundColor3 = WINDOW_BG
+    Window.Active = true
+    Window:SetAttribute("Anchored", false)
+    Window.Parent = ScreenGui
+    
+    local WindowCorner = Instance.new("UICorner")
+    WindowCorner.CornerRadius = UDim.new(0, 14)
+    WindowCorner.Parent = Window
+
+    -- Header para arrastrar
+    local Header = Instance.new("Frame")
+    Header.Name = "Header"
+    Header.Size = UDim2.new(1, 0, 0, 32)
+    Header.BackgroundTransparency = 1
+    Header.Parent = Window
+
+    -- Círculo Negro Exterior de Anclaje
+    local AnchorBtn = Instance.new("TextButton")
+    AnchorBtn.Name = "AnchorBtn"
+    AnchorBtn.Size = UDim2.new(0, 26, 0, 26)
+    AnchorBtn.Position = UDim2.new(1, -10, 0, -10)
+    AnchorBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+    AnchorBtn.Text = ""
+    AnchorBtn.ZIndex = 5
+    AnchorBtn.Parent = Window
+    
+    local AnchorCorner = Instance.new("UICorner")
+    AnchorCorner.CornerRadius = UDim.new(1, 0)
+    AnchorCorner.Parent = AnchorBtn
+
+    -- Tirador de Redimensionamiento
+    local ResizeHandle = Instance.new("TextButton")
+    ResizeHandle.Name = "ResizeHandle"
+    ResizeHandle.Size = UDim2.new(0, 18, 0, 18)
+    ResizeHandle.Position = UDim2.new(1, -18, 1, -18)
+    ResizeHandle.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+    ResizeHandle.Text = "◢"
+    ResizeHandle.TextColor3 = TEXT_COLOR
+    ResizeHandle.TextSize = 12
+    ResizeHandle.Font = Enum.Font.SourceSansBold
+    ResizeHandle.ZIndex = 3
+    ResizeHandle.Parent = Window
+
+    local ResizeCorner = Instance.new("UICorner")
+    ResizeCorner.CornerRadius = UDim.new(0, 4)
+    ResizeCorner.Parent = ResizeHandle
+
+    -- Eventos de Movimiento y Anclaje
+    enableDraggable(Window, Header)
+
+    AnchorBtn.MouseButton1Click:Connect(function()
+        local isAnchored = not Window:GetAttribute("Anchored")
+        Window:SetAttribute("Anchored", isAnchored)
+        if isAnchored then
+            AnchorBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 100) -- Verde al bloquear
+        else
+            AnchorBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 15) -- Negro al desbloquear
+        end
+    end)
+
+    -- Evento de Redimensionamiento
+    local resizing = false
+    local resizeStart, startSize
+
+    ResizeHandle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            resizing = true
+            resizeStart = input.Position
+            startSize = Window.Size
+            
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    resizing = false
+                end
+            end)
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if resizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - resizeStart
+            local newWidth = math.max(120, startSize.X.Offset + delta.X)
+            local newHeight = math.max(80, startSize.Y.Offset + delta.Y)
+            Window.Size = UDim2.new(0, newWidth, 0, newHeight)
+        end
+    end)
+
+    return Window
+end
+
+-- Creador de Ventana de Texto
+local function createTextWindow()
+    local Window = createBaseWindow(260, 130)
+    Window.Name = "FloatingTextWin_" .. windowCount
+
+    local TextBox = Instance.new("TextBox")
+    TextBox.Name = "ContentText"
+    TextBox.Size = UDim2.new(1, -16, 1, -42)
+    TextBox.Position = UDim2.new(0, 8, 0, 34)
+    TextBox.BackgroundTransparency = 1
+    TextBox.Text = "Escribe tu texto aquí..."
+    TextBox.TextColor3 = TEXT_COLOR
+    TextBox.TextSize = fontSizes[currentSizeIndex]
+    TextBox.Font = Enum.Font.SourceSans
+    TextBox.TextXAlignment = Enum.TextXAlignment.Left
+    TextBox.TextYAlignment = Enum.TextYAlignment.Top
+    TextBox.ClearTextOnFocus = false
+    TextBox.MultiLine = true
+    TextBox.TextWrapped = true
+    TextBox.Parent = Window
+end
+
+-- Creador de Ventana de Imagen
+local function createImageWindow(imageId)
+    local Window = createBaseWindow(220, 220)
+    Window.Name = "FloatingImageWin_" .. windowCount
+
+    local ImageLabel = Instance.new("ImageLabel")
+    ImageLabel.Name = "DisplayImage"
+    ImageLabel.Size = UDim2.new(1, -16, 1, -24)
+    ImageLabel.Position = UDim2.new(0, 8, 0, 16)
+    ImageLabel.BackgroundTransparency = 1
+    ImageLabel.Image = getImageUrl(imageId)
+    ImageLabel.ScaleType = Enum.ScaleType.Fit
+    ImageLabel.Parent = Window
+end
+
+-- Eventos de los botones del Panel Principal
+AddTextBtn.MouseButton1Click:Connect(createTextWindow)
+AddImage1Btn.MouseButton1Click:Connect(function()
+    createImageWindow(DEFAULT_IMAGE_ID_1)
+end)
+AddImage2Btn.MouseButton1Click:Connect(function()
+    createImageWindow(DEFAULT_IMAGE_ID_2)
+end)
+
+-- Crear ventana de texto inicial al ejecutar
+createTextWindow()
+
